@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THEMOY — Control de Bot de Telegram</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --card: #111827;
+      --card-2: #172033;
+      --border: #243049;
+      --text: #f3f6fb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 16px; }
+    .container { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .header {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .header h1 { font-size: 1.15rem; }
+    .header p { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+    .badge {
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      background: rgba(148,163,184,0.14); color: var(--muted); border: 1px solid var(--border);
+    }
+    .badge.ok { background: rgba(34,197,94,0.16); color: #4ade80; border-color: rgba(34,197,94,0.35); }
+    .badge.err { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.35); }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card-title { font-size: 1rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: var(--muted); }
+    input, textarea {
+      width: 100%; background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 76px; font-family: monospace; font-size: 0.8rem; }
+    .btn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    button {
+      cursor: pointer; border: none; border-radius: 10px; padding: 11px 14px;
+      font-weight: 700; font-size: 0.88rem; transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #06131f; }
+    .btn-success { background: var(--accent-2); color: #05180c; }
+    .btn-warn { background: var(--warn); color: #1e1302; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .alert {
+      border-radius: 10px; padding: 12px 14px; font-size: 0.88rem; line-height: 1.45;
+      display: none; flex-direction: column; gap: 10px;
+    }
+    .alert.show { display: flex; }
+    .alert.error { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.4); color: #fecaca; }
+    .alert.warn { background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4); color: #fde68a; }
+    .metric-box {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .metric-label { font-size: 0.78rem; color: var(--muted); }
+    .metric-val { font-size: 1.2rem; font-weight: 800; }
+    .metric-sub { font-size: 0.76rem; color: var(--muted); }
+    .file-drop {
+      border: 1.5px dashed var(--border); border-radius: 12px; padding: 16px;
+      text-align: center; background: var(--card-2); color: var(--muted); font-size: 0.86rem;
+    }
+    .file-list { font-size: 0.82rem; color: var(--accent); word-break: break-all; }
+    .log-box {
+      background: #060911; border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      font-family: monospace; font-size: 0.8rem; color: #cbd5e1; max-height: 220px; overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>THEMOY — Gestor de Bot de Telegram</h1>
+        <p>Conexión al servidor, archivos del bot, métricas y control operativo</p>
+      </div>
+      <div id="connBadge" class="badge">Desconectado</div>
+    </div>
+
+    <div class="card" id="serverCard">
+      <div class="card-title">
+        <span>1. Datos de conexión al servidor</span>
+        <span style="font-size:0.78rem;color:var(--muted);">Backend API</span>
+      </div>
+      <div class="grid-2">
+        <label>
+          URL del Backend (API)
+          <input id="apiUrl" type="text" value="http://localhost:8000" placeholder="https://tu-backend.com" />
+        </label>
+        <label>
+          Host / IP del servidor
+          <input id="host" type="text" placeholder="Ej: 185.192.10.25" />
+        </label>
+        <label>
+          Puerto SSH
+          <input id="port" type="number" value="22" />
+        </label>
+        <label>
+          Usuario SSH
+          <input id="username" type="text" value="root" placeholder="root" />
+        </label>
+        <label>
+          Contraseña SSH
+          <input id="password" type="password" placeholder="Contraseña del servidor" />
+        </label>
+        <label>
+          Carpeta del bot y archivo principal
+          <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:8px;">
+            <input id="botDir" type="text" value="/root/telegram_bot" />
+            <input id="entryFile" type="text" value="bot.py" />
+          </div>
+        </label>
+      </div>
+      <label>
+        Clave privada SSH (opcional si usas contraseña)
+        <textarea id="privateKey" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+      </label>
+
+      <div id="serverErrorBox" class="alert error">
+        <div id="serverErrorText"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost" onclick="focusFixServer()">Corregir datos del servidor</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn-primary" onclick="connectServer()">Conectar y verificar</button>
+        <button type="button" class="btn-ghost" onclick="refreshMetrics()">Actualizar métricas</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>2. Estado y métricas del servidor</span>
+        <span id="botStateText" style="font-size:0.82rem;color:var(--muted);">Bot: Desconocido</span>
+      </div>
+      <div class="grid-4">
+        <div class="metric-box">
+          <span class="metric-label">CPU</span>
+          <span class="metric-val" id="mCpu">--%</span>
+          <span class="metric-sub" id="mCores">Núcleos: --</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Memoria RAM</span>
+          <span class="metric-val" id="mRam">--%</span>
+          <span class="metric-sub" id="mRamDetail">-- / -- MB</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Disco</span>
+          <span class="metric-val" id="mDisk">--%</span>
+          <span class="metric-sub" id="mDiskDetail">-- / -- GB</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">Uptime / PID</span>
+          <span class="metric-val" id="mUp">--</span>
+          <span class="metric-sub" id="mPid">PID: --</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>3. Archivos del bot de Telegram</span>
+        <span id="tokenStatusText" style="font-size:0.82rem;color:var(--warn);">Token sin revisar</span>
+      </div>
+
+      <div id="tokenAlertBox" class="alert warn">
+        <div id="tokenAlertText">No se encontró el token del bot de Telegram en los archivos. Ingrésalo aquí para guardarlo en .env:</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="botTokenInput" type="text" placeholder="123456789:AAH..." style="flex:1;min-width:220px;" />
+          <button type="button" class="btn-warn" onclick="saveToken()">Guardar token</button>
+        </div>
+      </div>
+
+      <div class="file-drop">
+        <p>Selecciona archivos del bot (<code>.py</code>, <code>.env</code>, <code>requirements.txt</code>, <code>.json</code> o <code>.zip</code>)</p>
+        <div style="margin-top:10px;">
+          <input id="fileInput" type="file" multiple />
+        </div>
+      </div>
+      <div class="file-list" id="selectedFilesText">Ningún archivo seleccionado.</div>
+
+      <div class="btn-row">
+        <button type="button" class="btn-primary" onclick="uploadFiles()">Subir archivos al servidor</button>
+        <button type="button" class="btn-ghost" onclick="checkToken()">Revisar token</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>4. Control del bot</span>
+        <span style="font-size:0.78rem;color:var(--muted);">Acciones directas</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn-ghost" onclick="runAction('update')">Actualizar</button>
+        <button type="button" class="btn-danger" onclick="runAction('stop')">Parar</button>
+        <button type="button" class="btn-success" onclick="runAction('start')">Iniciar</button>
+        <button type="button" class="btn-warn" onclick="runAction('restart')">Reiniciar</button>
+      </div>
+      <div class="log-box" id="logBox">[Listo] Configura la URL del backend y los datos del servidor para comenzar.</div>
+    </div>
+  </div>
+
+  <script>
+    function logMsg(msg) {
+      const box = document.getElementById("logBox");
+      const now = new Date().toLocaleTimeString();
+      box.textContent += `\n[${now}] ${msg}`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function getApiBase() {
+      return document.getElementById("apiUrl").value.trim().replace(/\/+$/, "");
+    }
+
+    function getServerPayload() {
+      return {
+        host: document.getElementById("host").value.trim(),
+        port: parseInt(document.getElementById("port").value || "22", 10),
+        username: document.getElementById("username").value.trim(),
+        password: document.getElementById("password").value,
+        private_key: document.getElementById("privateKey").value.trim() || null,
+        bot_dir: document.getElementById("botDir").value.trim() || "/root/telegram_bot",
+        entry_file: document.getElementById("entryFile").value.trim() || "bot.py",
+        bot_token: document.getElementById("botTokenInput").value.trim() || null
+      };
+    }
+
+    function showServerError(msg) {
+      const box = document.getElementById("serverErrorBox");
+      document.getElementById("serverErrorText").textContent = msg + " — Verifica y corrige los datos de conexión.";
+      box.classList.add("show");
+      const badge = document.getElementById("connBadge");
+      badge.className = "badge err";
+      badge.textContent = "Error de conexión";
+    }
+
+    function clearServerError() {
+      document.getElementById("serverErrorBox").classList.remove("show");
+    }
+
+    function focusFixServer() {
+      document.getElementById("serverCard").scrollIntoView({ behavior: "smooth" });
+      document.getElementById("host").focus();
+    }
+
+    function applyTokenState(found, preview) {
+      const statusEl = document.getElementById("tokenStatusText");
+      const alertBox = document.getElementById("tokenAlertBox");
+      if (found) {
+        statusEl.textContent = "Token detectado (" + (preview || "OK") + ")";
+        statusEl.style.color = "#4ade80";
+        alertBox.classList.remove("show");
+      } else {
+        statusEl.textContent = "Token no encontrado";
+        statusEl.style.color = "#f87171";
+        document.getElementById("tokenAlertText").textContent =
+          "No se encontró el token del bot de Telegram en los archivos. Ingrésalo aquí para guardarlo en .env:";
+        alertBox.classList.add("show");
+      }
+    }
+
+    function applyMetrics(m) {
+      if (!m) return;
+      if (m.cpu_pct !== undefined) document.getElementById("mCpu").textContent = m.cpu_pct + "%";
+      if (m.cores !== undefined) document.getElementById("mCores").textContent = "Núcleos: " + m.cores;
+      if (m.ram_pct !== undefined) document.getElementById("mRam").textContent = m.ram_pct + "%";
+      if (m.ram_used_mb !== undefined) {
+        document.getElementById("mRamDetail").textContent = `${m.ram_used_mb} / ${m.ram_total_mb} MB`;
+      }
+      if (m.disk_pct !== undefined) document.getElementById("mDisk").textContent = m.disk_pct + "%";
+      if (m.disk_used_gb !== undefined) {
+        document.getElementById("mDiskDetail").textContent = `${m.disk_used_gb} / ${m.disk_total_gb} GB`;
+      }
+      if (m.uptime_sec !== undefined) {
+        const hrs = Math.floor(m.uptime_sec / 3600);
+        const mins = Math.floor((m.uptime_sec % 3600) / 60);
+        document.getElementById("mUp").textContent = `${hrs}h ${mins}m`;
+      }
+      document.getElementById("mPid").textContent = "PID: " + (m.bot_pid || "Inactivo");
+      const botState = document.getElementById("botStateText");
+      if (m.bot_running) {
+        botState.textContent = "Bot: En línea (PID " + m.bot_pid + ")";
+        botState.style.color = "#4ade80";
+      } else {
+        botState.textContent = "Bot: Detenido";
+        botState.style.color = "#f59e0b";
+      }
+    }
+
+    async function postJson(path, body) {
+      const apiBase = getApiBase();
+      if (!apiBase) throw new Error("Falta la URL del Backend (API).");
+      const res = await fetch(apiBase + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const detail = data.detail || data.message || ("HTTP " + res.status);
+        throw new Error(detail);
+      }
+      return data;
+    }
+
+    async function connectServer() {
+      clearServerError();
+      const payload = getServerPayload();
+      logMsg(`Conectando a ${payload.username}@${payload.host}:${payload.port}...`);
+      try {
+        const data = await postJson("/api/connect", payload);
+        const badge = document.getElementById("connBadge");
+        badge.className = "badge ok";
+        badge.textContent = "Conectado";
+        applyMetrics(data.metrics);
+        applyTokenState(data.token_found, data.token_preview);
+        logMsg(data.message);
+      } catch (err) {
+        showServerError(err.message);
+        logMsg("ERROR: " + err.message);
+      }
+    }
+
+    async function refreshMetrics() {
+      clearServerError();
+      try {
+        const data = await postJson("/api/action", { config: getServerPayload(), action: "metrics" });
+        applyMetrics(data.metrics);
+        applyTokenState(data.token_found, data.token_preview);
+        logMsg("Métricas actualizadas.");
+      } catch (err) {
+        showServerError(err.message);
+        logMsg("ERROR métricas: " + err.message);
+      }
+    }
+
+    async function checkToken() {
+      clearServerError();
+      try {
+        const data = await postJson("/api/action", { config: getServerPayload(), action: "check_token" });
+        applyTokenState(data.token_found, data.token_preview);
+        logMsg(data.message);
+      } catch (err) {
+        showServerError(err.message);
+        logMsg("ERROR revisando token: " + err.message);
+      }
+    }
+
+    async function saveToken() {
+      clearServerError();
+      const tokenVal = document.getElementById("botTokenInput").value.trim();
+      if (!tokenVal) {
+        alert("Escribe el token del bot de Telegram primero.");
+        return;
+      }
+      try {
+        const payload = getServerPayload();
+        payload.bot_token = tokenVal;
+        const data = await postJson("/api/save-token", payload);
+        applyTokenState(data.token_found, data.token_preview);
+        logMsg(data.message);
+      } catch (err) {
+        logMsg("ERROR guardando token: " + err.message);
+        alert(err.message);
+      }
+    }
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      const files = Array.from(e.target.files || []);
+      document.getElementById("selectedFilesText").textContent = files.length
+        ? files.map(f => f.name).join(", ")
+        : "Ningún archivo seleccionado.";
+    });
+
+    async function uploadFiles() {
+      clearServerError();
+      const files = Array.from(document.getElementById("fileInput").files || []);
+      if (!files.length) {
+        alert("Selecciona al menos un archivo o .zip del bot.");
+        return;
+      }
+      const apiBase = getApiBase();
+      if (!apiBase) {
+        alert("Ingresa primero la URL del Backend (API).");
+        return;
+      }
+      const cfg = getServerPayload();
+      const fd = new FormData();
+      fd.append("host", cfg.host);
+      fd.append("port", String(cfg.port));
+      fd.append("username", cfg.username);
+      if (cfg.password !== null) fd.append("password", cfg.password);
+      if (cfg.private_key) fd.append("private_key", cfg.private_key);
+      fd.append("bot_dir", cfg.bot_dir);
+      fd.append("entry_file", cfg.entry_file);
+      if (cfg.bot_token) fd.append("bot_token", cfg.bot_token);
+      for (const f of files) fd.append("files", f);
+
+      logMsg(`Subiendo ${files.length} archivo(s) a ${cfg.bot_dir}...`);
+      try {
+        const res = await fetch(apiBase + "/api/upload", { method: "POST", body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || data.message || ("HTTP " + res.status));
+        applyMetrics(data.metrics);
+        applyTokenState(data.token_found, data.token_preview);
+        logMsg(data.message + (data.uploaded ? " [" + data.uploaded.join(", ") + "]" : ""));
+      } catch (err) {
+        showServerError(err.message);
+        logMsg("ERROR al subir archivos: " + err.message);
+      }
+    }
+
+    async function runAction(action) {
+      clearServerError();
+      logMsg(`Ejecutando acción: ${action}...`);
+      try {
+        const data = await postJson("/api/action", { config: getServerPayload(), action });
+        if (data.metrics) applyMetrics(data.metrics);
+        if (data.token_found !== undefined) applyTokenState(data.token_found, data.token_preview);
+        if (data.missing_token) {
+          applyTokenState(false, null);
+          document.getElementById("botTokenInput").focus();
+        }
+        logMsg(data.message + (data.output ? "\n" + data.output : ""));
+      } catch (err) {
+        showServerError(err.message);
+        logMsg("ERROR en acción " + action + ": " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
